@@ -1,70 +1,96 @@
-# SunGrid Solar Assistant: Tool-Calling Agent with Guardrails
+# SunGrid Solar Assistant
 
-Task 3 of the SunGrid Solar project. A Python agent that takes a customer message, decides
-whether a tool is needed, runs it safely and replies. It can size a solar system, estimate a
-price and book a site survey, and it refuses anything out of scope.
+A chat assistant for SunGrid Solar, a residential solar installer. Customers can size a system,
+get a price estimate and book a site survey. Out-of-scope requests are refused.
 
-## Run it
+This is Task 4 of the SunGrid Solar project: a Streamlit web app and an evaluation suite on top
+of the Task 3 tool-calling agent.
+
+**Live app:** _added after deployment_
+
+## What the app shows
+
+- **Chat history** for the whole session, with a "New conversation" button.
+- **Quote summaries**: recommended system size, package and estimated price.
+- **Survey confirmation**: booking reference, name, address and date.
+
+The cards are built only from tool results, so the numbers on them are never model guesses.
+
+## Run it locally
+
+Python 3.10 or newer.
 
 ```bash
+python -m venv .venv
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python main.py --demo     # scripted conversation
-python main.py            # chat yourself
-python -m pytest          # tests
+streamlit run app.py
 ```
 
-With no setup it uses an offline **mock model** (keyword rules, simple English). To use a real
-model through LiteLLM, set the model name and that provider's API key:
+`python main.py` starts the same agent in the terminal.
+
+## Using the assistant
+
+| You want | Type something like |
+|---|---|
+| A system size | `I use 600 units a month, what size do I need?` |
+| A price | `How much is a 10 kW system?` |
+| Both | `I use 600 kWh a month, how much would it cost?` |
+| A survey | `Book a survey. My name is Sara Khan, phone 0300 1234567, address: House 12, Street 4, Islamabad; 2027-01-15` |
+
+Booking needs a name, phone, address and a date after today (YYYY-MM-DD). The assistant asks
+for whatever is missing.
+
+### Offline mode and real models
+
+With no setup the app uses an offline **mock model**: keyword rules, simple English only. To use
+a real model through LiteLLM, set the model and its API key, either as environment variables or
+as Streamlit secrets:
+
+```toml
+SUNGRID_MODEL = "openai/gpt-4o-mini"
+OPENAI_API_KEY = "your-key"
+```
+
+Never commit keys. `.streamlit/secrets.toml` and `.env` are ignored by git.
+
+## Evaluation
 
 ```bash
-export SUNGRID_MODEL="openai/gpt-4o-mini"      # Windows PowerShell: $env:SUNGRID_MODEL="..."
-export OPENAI_API_KEY="your-key"
+python evaluate.py     # 15 cases: tool calls, missing details, guardrails
+python -m pytest       # unit and UI tests
 ```
 
-## How it works
+`evaluate.py` prints PASS or FAIL per case and an accuracy summary per category, and logs every
+reply to `evaluation_report.json`. It exits with code 1 if any case fails.
 
-```
-message -> Gate 1: refusal triggers -> model -> answers directly -> reply
-                    |                    ^  \
-                    v                    |   -> tool call -> Gate 2: details complete and real?
-                 refusal                 |                   Gate 3: triggers in the arguments?
-                                         +---- result or error <---- run tool
-```
+Latest offline run: **15/15 passed** (tool call 6/6, missing details 3/3, guardrail 6/6). This
+checks the agent loop and the code guardrails against the mock model. It is not a measure of a
+real language model; set `SUNGRID_MODEL` and run it again for that.
+
+## Deploy to Streamlit Community Cloud
+
+1. Push the repository to GitHub (public).
+2. Sign in at <https://share.streamlit.io> with GitHub and choose **Create app**.
+3. Pick this repository, branch `main`, main file `app.py`.
+4. Optional: add the secrets shown above under **Advanced settings**.
+5. Deploy and copy the app URL.
+
+## Files
 
 | File | Job |
 |---|---|
-| `sungrid_agent/prompts.py` | System prompt: persona, capabilities, refusal rules |
-| `sungrid_agent/loop.py` | The agent loop |
-| `sungrid_agent/guardrails.py` | Refusal triggers checked in code |
-| `sungrid_agent/contracts.py` | Tool schemas and checks on tool arguments |
-| `sungrid_agent/llm.py` | LiteLLM client and mock model |
-| `sungrid_agent/backend.py` | Tool functions and SQLite bookings |
-
-## Where each requirement is met
-
-| Requirement | Where | Tests |
-|---|---|---|
-| Tools versus answering directly | Rules in `prompts.py`; the model chooses (`tool_choice="auto"`) and `Agent.chat` in `loop.py` acts on it | section 1 |
-| Refuses out-of-scope requests with a redirect | Refusal rules in `prompts.py`, enforced by `guardrails.py` | section 2 |
-| Asks for missing details | Rules in `prompts.py`, enforced by `check_call` in `contracts.py` | section 3 |
-
-Each reply has a `decision` (`direct`, `tool`, `asked`, `refused`, `error`) and a `trace` of tool
-calls, so you can see what the agent chose. If a real model asks for details without attempting
-a tool call, that shows as `direct`.
-
-## Why it is built this way
-
-- **The prompt guides, the code enforces.** A model can ignore its prompt, so dangerous requests
-  are refused before the model is called.
-- **Invented details count as missing.** Models sometimes fill in a fake name or usage. Each
-  required value must trace back to what the customer typed, or the agent asks for it.
-- **Errors go back to the model as tool results**, so it can ask a useful question. The loop stops
-  after five steps.
+| `app.py` | Streamlit chat UI and result cards |
+| `evaluate.py` | Evaluation suite |
+| `main.py` | Terminal chat |
+| `sungrid_agent/` | Agent loop, guardrails, tool contracts, model clients, SQLite backend |
+| `data/packages.json` | Sample packages and prices |
+| `tests/` | Agent, UI and evaluation tests |
 
 ## Limits
 
-- Trigger rules are narrow keyword patterns. Unusual wording relies on the system prompt.
-- Numbers written as words ("six hundred") are not recognised, so the agent asks again.
-- `data/packages.json` holds sample prices, and sizing assumes 5 peak sun hours a day and 80%
-  system efficiency.
-- The tests use the mock and scripted models, not a live provider.
+- Prices are samples. Sizing assumes 5 peak sun hours a day and 80% system efficiency.
+- Bookings are saved in SQLite on the server. Streamlit Cloud does not keep that file across
+  restarts, so a real deployment needs a hosted database.
+- No calendar check: the survey team would still need to confirm the visit time.
+- Guardrail rules are narrow keyword patterns. Unusual wording relies on the model's prompt.
