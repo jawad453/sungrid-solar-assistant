@@ -1,0 +1,12 @@
+{
+  "note": "Illustrative sample prices for development. Replace with the Task 1 dataset.",
+  "currency": "PKR",
+  "packages": [
+    {"id": "SG-3",  "name": "Starter 3 kW",   "system_kw": 3,  "price": 450000},
+    {"id": "SG-5",  "name": "Home 5 kW",      "system_kw": 5,  "price": 700000},
+    {"id": "SG-8",  "name": "Family 8 kW",    "system_kw": 8,  "price": 1050000},
+    {"id": "SG-10", "name": "Plus 10 kW",     "system_kw": 10, "price": 1300000},
+    {"id": "SG-15", "name": "Large 15 kW",    "system_kw": 15, "price": 1900000},
+    {"id": "SG-20", "name": "Estate 20 kW",   "system_kw": 20, "price": 2500000}
+  ]
+}
