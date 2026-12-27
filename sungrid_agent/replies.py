@@ -28,6 +28,8 @@ def describe(name: str, r: dict) -> str:
         return (f"The {r['package']} package is about {r['currency']} {r['estimated_price']:,}. "
                 "This is an estimate, confirmed after the site survey.")
     if name == "book_survey":
-        lead = "You already have a survey booked" if r["already_booked"] else "Your site survey is booked"
-        return f"{lead} for {r['preferred_date']} at {r['address']}. Your reference is {r['reference']}."
+        if r["already_booked"]:
+            return f"You already have a survey booked for {r['preferred_date']}. Your reference is {r['reference']}."
+        return (f"Your site survey is booked for {r['preferred_date']} at {r['address']}. "
+                f"Your reference is {r['reference']}.")
     return ""

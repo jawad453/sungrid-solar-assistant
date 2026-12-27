@@ -61,5 +61,8 @@ class Backend:
                 "VALUES (?, ?, ?, ?, ?)", (customer_name, phone, address, preferred_date, notes))
         row = self.db.execute("SELECT id, customer_name, address FROM bookings WHERE phone=? AND preferred_date=?",
                               (phone, preferred_date)).fetchone()
-        return {"reference": f"SG-{row[0]:05d}", "customer_name": row[1], "address": row[2],
-                "preferred_date": preferred_date, "already_booked": cur.rowcount == 0}
+        booking = {"reference": f"SG-{row[0]:05d}", "preferred_date": preferred_date,
+                   "already_booked": cur.rowcount == 0}
+        if cur.rowcount:  # a repeat must not show another caller's name or address
+            booking.update(customer_name=row[1], address=row[2])
+        return booking
